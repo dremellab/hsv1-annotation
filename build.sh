@@ -66,7 +66,7 @@ echo "== 5. master annotation"
 
 echo "== 6. derive quantification and visualization GTFs"
 "$PYTHON" scripts/derive_gtfs.py --master "$OUTDIR/$NAME.master.gtf" --outdir "$OUTDIR" --name "$NAME" \
-  --mirna-report "$OUTDIR/$NAME.miRNA_report.tsv"
+  --mirna-report "$OUTDIR/$NAME.miRNA_report.tsv" --curation "sources/curation/$NAME.curation.tsv"
 
 echo "== 7. check GTFs"
 for kind in quantification visualization miRNA; do
@@ -97,8 +97,8 @@ SUM="$OUTDIR/$NAME.annotation_summary.tsv"
 import csv, sys
 s = {r["metric"]: int(r["value"]) for r in csv.DictReader(open(sys.argv[1]), delimiter="\t")}
 assert s["total_cds"] == (s["non_overlapping"] + s["partially_overlapping"]
-                          + s["embedded"] + s["retained_zero_unique"]), s
-assert s["excluded"] == s["embedded"], s
+                          + s["embedded"] + s["retained_zero_unique"] + s["curated_excluded"]), s
+assert s["excluded"] == s["embedded"] + s["curated_excluded"], s
 assert s["retained"] == s["total_cds"] - s["excluded"], s
 assert s["tss"] > 0 and s["tes"] > 0, s
 assert s["mirna"] > 0 and s["mirna_precursors"] > 0, s

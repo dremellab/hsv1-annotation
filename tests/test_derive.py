@@ -97,12 +97,12 @@ def test_excluded_columns_and_values(out):
 def test_summary_arithmetic(out):
     s = {r["metric"]: int(r["value"]) for r in tsv(out / f"{NAME}.annotation_summary.tsv")}
     assert list(s) == ["total_cds", "non_overlapping", "partially_overlapping", "embedded",
-                       "excluded", "retained", "retained_zero_unique", "mirna",
-                       "mirna_precursors", "mirna_unplaced", "tss", "tes"]
+                       "curated_excluded", "excluded", "retained", "retained_zero_unique",
+                       "truncated", "mirna", "mirna_precursors", "mirna_unplaced", "tss", "tes"]
     assert s["total_cds"] == 4 and s["embedded"] == 1 and s["tss"] == 1 and s["tes"] == 1
     assert s["total_cds"] == (s["non_overlapping"] + s["partially_overlapping"]
-                              + s["embedded"] + s["retained_zero_unique"])
-    assert s["excluded"] == s["embedded"]
+                              + s["embedded"] + s["retained_zero_unique"] + s["curated_excluded"])
+    assert s["excluded"] == s["embedded"] + s["curated_excluded"]
     assert s["retained"] == s["total_cds"] - s["excluded"]
     assert s["mirna"] == 2 and s["mirna_precursors"] == 1 and s["mirna_unplaced"] == 0
 
@@ -141,6 +141,7 @@ def test_real_derive(paf, tmp_path):
     s = {r["metric"]: int(r["value"]) for r in tsv(o / f"{NAME}.annotation_summary.tsv")}
     assert (s["total_cds"], s["embedded"], s["excluded"], s["retained"],
             s["retained_zero_unique"]) == (258, 40, 40, 218, 0)
+    assert s["curated_excluded"] == 0 and s["truncated"] == 0
     assert s["tss"] > 0 and s["tes"] > 0
     genome = read_fasta(str(tgt))
     for kind in ("quantification", "visualization"):
@@ -160,3 +161,58 @@ def test_mirna_unplaced_from_report(tmp_path):
                     "--name", NAME, "--mirna-report", str(rep)], check=True, capture_output=True)
     s = {r["metric"]: int(r["value"]) for r in tsv(o / f"{NAME}.annotation_summary.tsv")}
     assert s["mirna_unplaced"] == 1
+
+
+def curated_master(path):
+    """A has C embedded; E (+ strand) has an internal stop at codon 4; X hosts Y."""
+    rows = write_master(path)
+    rows += coding("X", 1000, 1100)
+    rows += coding("Y", 1010, 1040)  # embedded in X
+    ea = f'gene_id "{P}E"; transcript_id "{P}E_t"; gene_name "E";'
+    rows += [row("gene", 2000, 2100, f'gene_id "{P}E"; gene_name "E";'),
+             row("transcript", 2000, 2100, ea), row("exon", 2000, 2100, ea),
+             row("CDS", 2000, 2096, ea, "+", "0"), row("start_codon", 2000, 2002, ea, "+", "0"),
+             row("stop_codon", 2097, 2099, ea, "+", "0")]
+    with open(path, "w") as fh:
+        fh.write("#!annotation-version v9\n")
+        for r in rows:
+            fh.write("\t".join(r) + "\n")
+
+
+def test_curation_exclude_and_truncate(tmp_path):
+    m, cur, o = tmp_path / "master.gtf", tmp_path / "cur.tsv", tmp_path / "out"
+    curated_master(m)
+    cur.write_text("gene\taction\taa\treason\tevidence\n"
+                   "X\texclude\t\tartifact\tnote\n"
+                   "E\ttruncate\t4\tkos_stop\tnote\n")
+    subprocess.run([sys.executable, str(SCRIPT), "--master", str(m), "--outdir", str(o),
+                    "--name", NAME, "--curation", str(cur)], check=True, capture_output=True)
+    q = read_gtf(str(o / f"{NAME}.quantification.gtf"))
+    genes = {parse_attrs(r[8])["gene_id"] for r in q}
+    assert P + "X" not in genes and P + "Y" in genes  # Y no longer hidden by its dropped host
+    e = {r[2]: r for r in q if parse_attrs(r[8]).get("gene_id") == P + "E" and r[2] != "exon"}
+    assert (e["CDS"][3], e["CDS"][4]) == ("2000", "2008")
+    assert (e["stop_codon"][3], e["stop_codon"][4]) == ("2009", "2011")
+    assert (e["start_codon"][3], e["start_codon"][4]) == ("2000", "2002")
+    assert parse_attrs(e["CDS"][8])["cds_status"] == "truncated"
+    # the visualization GTF keeps both
+    vis = (o / f"{NAME}.visualization.gtf").read_text()
+    assert P + "X" in vis and "truncated" not in vis
+    ex = {r["cds_id"]: r for r in tsv(o / f"{NAME}.excluded_CDSs.tsv")}
+    assert ex[P + "X"]["reason"] == "artifact" and ex[P + "X"]["containing_cds_id"] == ""
+    assert ex[P + "X"]["unique_bases"] == "70"  # 101 minus the 31 bases shared with Y
+    assert P + "Y" not in ex
+    s = {r["metric"]: int(r["value"]) for r in tsv(o / f"{NAME}.annotation_summary.tsv")}
+    assert s["curated_excluded"] == 1 and s["truncated"] == 1 and s["total_cds"] == 7
+    assert s["total_cds"] == (s["non_overlapping"] + s["partially_overlapping"] + s["embedded"]
+                              + s["retained_zero_unique"] + s["curated_excluded"])
+    assert s["excluded"] == s["embedded"] + s["curated_excluded"]
+
+
+def test_curation_unknown_gene_fails(tmp_path):
+    m, cur = tmp_path / "master.gtf", tmp_path / "cur.tsv"
+    write_master(m)
+    cur.write_text("gene\taction\taa\treason\tevidence\nNOPE\texclude\t\tx\ty\n")
+    r = subprocess.run([sys.executable, str(SCRIPT), "--master", str(m), "--outdir", str(tmp_path / "o"),
+                        "--name", NAME, "--curation", str(cur)], capture_output=True, text=True)
+    assert r.returncode != 0 and "NOPE" in r.stderr

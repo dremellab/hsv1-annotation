@@ -42,10 +42,10 @@ awk -F'\t' 'BEGIN{OFS="\t"} $3=="TSS"||$3=="TES" {
   | LC_ALL=C sort -k1,1 -k2,2n -k4,4 -k6,6 > "$TMP/tss_tes.bed"
 "$BIN/bedToBigBed" -type=bed9 "$TMP/tss_tes.bed" "$HUB/chrom.sizes" "$HUB/tss_tes.bb"
 
-# ORFs excluded from quantification (CDS span), named "ORF in HOST"
+# ORFs excluded from quantification (CDS span), named "ORF in HOST" or "ORF reason" (curated)
 awk -F'\t' 'BEGIN{OFS="\t"} NR>1 {
   n=$1; h=$8; sub(/^KT899744delRR_/, "", n); sub(/^KT899744delRR_/, "", h)
-  print $3, $4-1, $5, n "_in_" h, 0, $6 }' "$OUT/KT899744delRR.excluded_CDSs.tsv" \
+  print $3, $4-1, $5, (h=="" ? n "_" $11 : n "_in_" h), 0, $6 }' "$OUT/KT899744delRR.excluded_CDSs.tsv" \
   | LC_ALL=C sort -k1,1 -k2,2n -k4,4 > "$TMP/excluded.bed"
 "$BIN/bedToBigBed" -type=bed6 "$TMP/excluded.bed" "$HUB/chrom.sizes" "$HUB/excluded.bb"
 
