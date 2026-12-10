@@ -1,4 +1,4 @@
-#!annotation-version v0.1.0
+#!annotation-version v0.2.0
 KT899744	Genbank	gene	1	1756	.	+	.	gene_id "KT899744delRR_UL1_uORF"; gene_name "KT899744delRR_UL1_uORF"; gene_type "protein_coding";
 KT899744	Genbank	transcript	1	1756	.	+	.	gene_id "KT899744delRR_UL1_uORF"; transcript_id "TRL3-UL3"; gene_name "KT899744delRR_UL1_uORF"; transcript_name "TRL3"; gene_type "protein_coding"; transcript_type "protein_coding"; locus "TRL3-UL3"; transcript_biotype "protein_coding"; protein_id "DAC85443.1"; transcript_support "BK012101.1_mRNA"; liftover_status "clipped_terminal_repeat"; cds_check "identical_aa"; note "orphan";
 KT899744	Genbank	exon	1	1756	.	+	.	gene_id "KT899744delRR_UL1_uORF"; transcript_id "TRL3-UL3"; gene_name "KT899744delRR_UL1_uORF"; transcript_name "TRL3"; exon_number "1"; gene_type "protein_coding"; transcript_type "protein_coding"; locus "TRL3-UL3"; transcript_biotype "protein_coding"; protein_id "DAC85443.1";
