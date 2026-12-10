@@ -1,4 +1,4 @@
-#!annotation-version v0.1.0
+#!annotation-version v0.2.0
 KT899744	miRBase_23.1	gene	53208	53337	.	+	.	gene_id "hsv1-mir-H11_plus"; gene_name "hsv1-mir-H11_plus"; gene_biotype "miRNA";
 KT899744	miRBase_23.1	gene	53208	53337	.	-	.	gene_id "hsv1-mir-H11_minus"; gene_name "hsv1-mir-H11_minus"; gene_biotype "miRNA";
 KT899744	miRBase_23.1	transcript	53208	53337	.	+	.	gene_id "hsv1-mir-H11_plus"; gene_name "hsv1-mir-H11_plus"; transcript_id "hsv1-mir-H11_plus"; transcript_biotype "pre_miRNA"; mirbase_id "MI0013885"; placement "exact_target"; flags "strand_ambiguous";

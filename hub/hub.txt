@@ -24,7 +24,7 @@ priority 1
 
 track quantification
 shortLabel Quantification GTF
-longLabel ORFs used for counting; ORFs embedded in a single same-strand ORF removed (quantification GTF)
+longLabel ORFs used for counting; ORFs embedded in a single same-strand ORF and curated KOS artifacts removed, US9 truncated (quantification GTF)
 type bigBed 12
 bigDataUrl KT899744delRR/quantification.bb
 visibility pack
@@ -33,7 +33,7 @@ priority 2
 
 track excluded
 shortLabel Excluded ORFs
-longLabel ORFs excluded from quantification, labelled ORF_in_HOST (CDS span)
+longLabel ORFs excluded from quantification, labelled ORF_in_HOST, or ORF_reason for curated artifacts (CDS span)
 type bigBed 6
 bigDataUrl KT899744delRR/excluded.bb
 visibility pack

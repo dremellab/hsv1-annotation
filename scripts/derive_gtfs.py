@@ -7,10 +7,12 @@ import csv
 import os
 
 from classify import annotated_lengths, classify, footprints
+from curate import read_curation, truncate_gene
 from gtflib import parse_attrs, read_gtf, write_gtf
 
-METRICS = ["total_cds", "non_overlapping", "partially_overlapping", "embedded", "excluded",
-           "retained", "retained_zero_unique", "mirna", "mirna_precursors", "mirna_unplaced", "tss", "tes"]
+METRICS = ["total_cds", "non_overlapping", "partially_overlapping", "embedded", "curated_excluded",
+           "excluded", "retained", "retained_zero_unique", "truncated", "mirna", "mirna_precursors",
+           "mirna_unplaced", "tss", "tes"]
 EXCL_COLS = ["cds_id", "gene_name", "chrom", "start", "end", "strand", "cds_length",
              "containing_cds_id", "overlapping_bases", "unique_bases", "reason", "cds_check"]
 OVL_COLS = ["gene_a", "gene_b", "strand_a", "strand_b", "same_strand", "overlap_bases",
@@ -30,11 +32,25 @@ def _write_tsv(path: str, cols: list[str], rows: list[list]) -> None:
         w.writerows(rows)
 
 
-def derive(master: str, outdir: str, name: str, mirna_report: str | None = None) -> None:
+def derive(master: str, outdir: str, name: str, mirna_report: str | None = None,
+           curation: str | None = None) -> None:
     rows = read_gtf(master)
     header = _header(master)
-    fp = footprints(rows)
-    res = classify(fp, annotated_lengths(rows))
+    fp_all = footprints(rows)
+    cur = read_curation(curation) if curation else []
+    curated = {c["gene"]: c for c in cur if c["action"] == "exclude"}
+    truncs = [c for c in cur if c["action"] == "truncate"]
+    missing = [c["gene"] for c in cur if c["gene"] not in fp_all]
+    if missing:
+        raise ValueError(f"curated genes not in the master annotation: {missing}")
+
+    # the quantification set: curated artifacts removed and truncations applied before the
+    # overlap classes are decided, so hosts that disappear no longer hide the ORFs inside them
+    qrows = [r for r in rows if parse_attrs(r[8]).get("gene_id", "") not in curated]
+    for c in truncs:
+        qrows = truncate_gene(qrows, c["gene"], int(c["aa"]), c["reason"])
+    fp = footprints(qrows)
+    res = classify(fp, annotated_lengths(qrows))
     embedded = {g for g, c in res.items() if c.cls == "embedded"}
 
     gene_name: dict[str, str] = {}
@@ -56,7 +72,7 @@ def derive(master: str, outdir: str, name: str, mirna_report: str | None = None)
 
     os.makedirs(outdir, exist_ok=True)
     pre = os.path.join(outdir, name)
-    quant = [r for r in rows if r[2] not in ("TSS", "TES")
+    quant = [r for r in qrows if r[2] not in ("TSS", "TES")
              and (g := parse_attrs(r[8]).get("gene_id", "")) not in embedded
              and g not in noncoding]
     write_gtf(f"{pre}.quantification.gtf", quant, header)
@@ -69,6 +85,14 @@ def derive(master: str, outdir: str, name: str, mirna_report: str | None = None)
         excl.append([int(min(bases)), g, [
             g, gene_name.get(g, g), chrom.get(g, ""), min(bases), max(bases), strand,
             len(bases), c.host, len(bases & fp[c.host][1]), c.unique_len, c.reason,
+            cds_check.get(g, "ok")]])
+    for g, c in curated.items():
+        strand, bases = fp_all[g]
+        shared = set().union(*(b for o, (so, b) in fp_all.items()
+                               if o != g and so == strand)) & bases
+        excl.append([int(min(bases)), g, [
+            g, gene_name.get(g, g), chrom.get(g, ""), min(bases), max(bases), strand,
+            len(bases), "", len(shared), len(bases) - len(shared), c["reason"],
             cds_check.get(g, "ok")]])
     excl.sort(key=lambda x: (x[0], x[1]))
     _write_tsv(f"{pre}.excluded_CDSs.tsv", EXCL_COLS, [x[2] for x in excl])
@@ -91,8 +115,9 @@ def derive(master: str, outdir: str, name: str, mirna_report: str | None = None)
     if mirna_report:
         with open(mirna_report) as fh:
             unplaced = sum(l.rstrip("\n").split("\t")[7] == "unplaced" for l in fh)
-    summary = {"total_cds": len(res), **count, "excluded": len(embedded),
-               "retained": len(res) - len(embedded),
+    summary = {"total_cds": len(res) + len(curated), **count, "curated_excluded": len(curated),
+               "excluded": len(embedded) + len(curated),
+               "retained": len(res) - len(embedded), "truncated": len(truncs),
                "mirna": sum(r[2] == "transcript" and parse_attrs(r[8]).get("transcript_biotype") == "miRNA"
                             for r in rows),
                "mirna_precursors": sum(
@@ -110,8 +135,10 @@ def main() -> None:
     ap.add_argument("--outdir", required=True)
     ap.add_argument("--name", required=True)
     ap.add_argument("--mirna-report", help="miRNA report TSV (counts unplaced entries)")
+    ap.add_argument("--curation", help="curation TSV: ORFs to exclude from, or truncate in, "
+                    "the quantification GTF")
     a = ap.parse_args()
-    derive(a.master, a.outdir, a.name, a.mirna_report)
+    derive(a.master, a.outdir, a.name, a.mirna_report, a.curation)
 
 
 if __name__ == "__main__":

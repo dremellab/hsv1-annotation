@@ -1,0 +1,10 @@
+gene	action	aa	reason	evidence
+IRL2.5	exclude		frameshift_artifact	S. Dremel, personal communication; reading frame shifted by a small indel in the BK012101.1 lift, not a real KOS ORF
+IRL2_dORF	exclude		frameshift_artifact	S. Dremel, personal communication; as above
+UL25.4	exclude		frameshift_artifact	S. Dremel, personal communication; as above
+UL20.5	exclude		premature_stop_artifact	S. Dremel, personal communication; premature stop from a small indel in the lift
+US5_dORF	exclude		premature_stop_artifact	S. Dremel, personal communication; as above
+US2.6	exclude		internal_stop_artifact	S. Dremel, personal communication; internal stop with no indel
+US11.5	exclude		terminal_repeat_artifact	S. Dremel, personal communication; CDS cut by the deleted terminal repeat
+ORF-O	exclude		terminal_repeat_artifact	S. Dremel, personal communication; LAT copy, original copy lies in the deleted terminal repeat
+US9	truncate	58	kos_premature_stop	Negatsch Mettenleiter and Fuchs 2011 J Gen Virol; KOS TATA box of US9 mutated and premature stop at codon 58 (91 codons in other HSV-1 strains); annotated as truncated, not repaired
