@@ -3,7 +3,22 @@
 All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
+## [v0.2.0] - unreleased
+
+### Changed
+
+- **Quantification GTF content changes.** New curation file
+  `sources/curation/KT899744delRR.curation.tsv`, applied by
+  `scripts/derive_gtfs.py --curation` (`scripts/curate.py`). Drops 8 lift
+  artifacts (IRL2.5, IRL2_dORF, UL25.4, UL20.5, US5_dORF, US2.6, US11.5,
+  ORF-O) and truncates US9 at its premature stop (codon 58, strain KOS) with
+  `cds_status "truncated"`. Overlap classes are decided after curation, so
+  ORF-P and UL20_uORF, embedded only in dropped ORFs, are now quantified.
+  Retained ORFs go from 218 to 212. Master and visualization GTFs are
+  unchanged. The published `.quant.gtf` is not updated until `publish.sh
+  --apply` is run.
+- `annotation_summary.tsv` gains `curated_excluded` and `truncated`;
+  `excluded_CDSs.tsv` also lists curated exclusions.
 
 ### Added
 

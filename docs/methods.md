@@ -15,10 +15,14 @@ KT899744delRR with minimap2 v2.30 (Li 2018; preset asm20 with `--cs --eqx`,
 coordinate. Features in the removed terminal repeats were dropped, features
 crossing a deleted boundary were clipped, and each lifted CDS was
 re-translated and compared with the source protein. This gave 258 ORFs, with
-one gene per ORF, plus 18 noncoding transcripts. For read counting, 40 ORFs
-whose coding bases all lie inside one other same-strand ORF were excluded, so
-that reads in these regions are assigned to the containing kept ORF; the remaining
-218 ORFs (143 non-overlapping and 75 partially overlapping) were used with
+one gene per ORF, plus 18 noncoding transcripts. For read counting, eight ORFs identified as lift artifacts in strain KOS
+(frameshifts or premature stops from small indels, and ORFs cut by the deleted
+terminal repeats) were removed, and US9, which carries a documented premature
+stop at codon 58 in KOS (Negatsch et al. 2011), was truncated at that stop.
+Of the remaining ORFs, 38 whose coding bases all lie inside one other
+same-strand ORF were excluded, so that reads in these regions are assigned to
+the containing kept ORF; the remaining 212 ORFs (139 non-overlapping and 73
+partially overlapping) were used with
 featureCounts (strand-aware counting, `-t CDS -g gene_id`, without counting multi-overlap
 reads), which discards reads overlapping more than one ORF. Transcription
 start and end sites were taken from the 5' and 3' ends of the BK012101.1

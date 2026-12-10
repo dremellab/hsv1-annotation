@@ -6,8 +6,10 @@ built for read counting (quantification) and for genome browsers
 
 The annotation is the BK012101.1 annotation (Whisnant et al. 2020) lifted
 onto KT899744delRR. One gene is defined per ORF, ORFs that lie entirely
-inside another ORF are removed from the quantification GTF, and TSS and TES
-features are added to the visualization GTF. Host-virus RNA-seq and Ribo-seq
+inside another ORF are removed from the quantification GTF, a short curated
+list of strain KOS lift artifacts is dropped from it and US9 is truncated at
+its premature stop (see "Curated ORFs"), and TSS and TES features are added to
+the visualization GTF. Host-virus RNA-seq and Ribo-seq
 pipelines (HAROLD, RIBOLD) can use the quantification GTF without code changes.
 
 HSV-1 miRNAs (miRBase 23.1) are placed on KT899744delRR and added to the
@@ -78,7 +80,8 @@ edited. Its header reads `Δ1-9603`, but the sequence shows the deletion is
    when its transcript was clipped at a genome boundary and that end lies at
    the clip point (position 1 or the end of the alignment at 135,161); the
    true end is outside the genome.
-5. **Derive.** ORFs are classified (below), then the quantification GTF, the
+5. **Derive.** The curation file is applied (dropped artifacts, truncated
+   US9; see "Curated ORFs"), ORFs are classified (below), then the quantification GTF, the
    visualization GTF and the reports are written. miRNAs (placed by
    `scripts/place_mirnas.py`, see "miRNAs") are merged into the master before
    this step and excluded from the quantification GTF.
@@ -114,13 +117,40 @@ Rules for special cases:
 - CDSs that are frameshifted in KOS relative to BK012101.1 are classified
   normally, flagged `cds_check "frameshift"`, and kept.
 
-Result of the current build (`annotation_summary.tsv`): 258 ORFs, of which 143
-are non-overlapping, 75 partially overlapping and 40 embedded. The 40 embedded
-ORFs are excluded, leaving 218 in the quantification GTF; 0 are
-`retained_zero_unique`. Each excluded ORF has exactly one host, listed in
-`excluded_CDSs.tsv` (for example UL26.5 in UL26, UL12.5 in UL12); a host of an
-excluded ORF is therefore itself `partially_overlapping` (UL26 is one). The
-master and visualization GTFs have 290 TSS and 157 TES rows.
+### Curated ORFs
+
+`sources/curation/KT899744delRR.curation.tsv` lists ORFs that
+the quantification GTF drops or truncates on the basis of strain KOS biology
+(S. Dremel, personal communication). It is applied before the classes above
+are decided (and `build.sh` passes it to `derive_gtfs.py --curation`), so an ORF that was embedded only in a dropped ORF becomes a
+quantified ORF, and effective unique lengths are computed without the dropped
+ORFs. The master and visualization GTFs are not changed.
+- `exclude` (8 ORFs): IRL2.5 (3 isoforms), IRL2_dORF, UL25.4, UL20.5, US5_dORF,
+  US2.6, US11.5 and ORF-O (the LAT copy). Their frameshifts, premature stops
+  or terminal-repeat cuts are lift artifacts, not real KOS proteins. They are
+  listed in `excluded_CDSs.tsv` with an empty `containing_cds_id` and the
+  curated reason.
+- `truncate` (1 ORF): US9. In KOS the predicted TATA box is mutated and a
+  premature stop sits at codon 58 (91 codons in other HSV-1 strains;
+  Negatsch, Mettenleiter and Fuchs 2011, J Gen Virol). The quantification GTF
+  ends the CDS at codon 57, puts the `stop_codon` row on codon 58, and tags
+  the gene's rows `cds_status "truncated"`. The mutation is not repaired.
+
+To change the list, edit the TSV (columns `gene`, `action` = `exclude` or
+`truncate`, `aa` = stop codon number for `truncate`, `reason`, `evidence`;
+gene names may omit the `KT899744delRR_` prefix) and run `./build.sh`. An
+unknown gene stops the build. The visualization GTF keeps all of these ORFs
+with their full lifted intervals, so US9 still shows 91 codons there.
+
+Result of the current build (`annotation_summary.tsv`): 258 ORFs. 8 are
+curated exclusions. Of the other 250, 139 are non-overlapping, 73 partially
+overlapping and 38 embedded. The 38 embedded ORFs are excluded, leaving 212 in
+the quantification GTF; 0 are `retained_zero_unique`. ORF-P and UL20_uORF were
+embedded only in the dropped ORF-O and UL20.5 and are now quantified. Each
+embedded ORF has exactly one host, listed in `excluded_CDSs.tsv` (for example
+UL26.5 in UL26, UL12.5 in UL12); a host of an excluded ORF is therefore itself
+`partially_overlapping` (UL26 is one). The master and visualization GTFs have
+290 TSS and 157 TES rows.
 
 ### Strand and ambiguous reads
 
@@ -164,14 +194,14 @@ Committed in `output/KT899744delRR/`:
 | File | Contents |
 |---|---|
 | `KT899744delRR.master.gtf` | 258 ORF genes plus 18 noncoding genes and 18 miRNA precursor genes, all transcripts, TSS and TES rows |
-| `KT899744delRR.quantification.gtf` | 218 ORFs, CDS-carrying transcripts only; no TSS, TES or noncoding transcripts |
+| `KT899744delRR.quantification.gtf` | 212 ORFs (curated artifacts dropped, US9 truncated), CDS-carrying transcripts only; no TSS, TES or noncoding transcripts |
 | `KT899744delRR.visualization.gtf` | Same content as the master (including the miRNAs), sorted, attributes tidied for genome browsers |
 | `KT899744delRR.miRNA.gtf` | miRNA precursor and mature records only (source `miRBase_23.1`); use this for small RNA-seq counting |
 | `KT899744delRR.miRNA.bed` | The same records as BED6, name = `transcript_id` |
 | `KT899744delRR.miRNA_report.tsv` | One row per placed miRNA record and one per unplaced miRBase entry: name, miRBase ID, type, coordinates, strand, placement, identity, alignment length, flags |
-| `KT899744delRR.excluded_CDSs.tsv` | One row per excluded ORF: CDS ID, gene name, chromosome, start, end, strand, CDS length, containing CDS ID, overlapping bases, unique bases, reason, `cds_check` |
+| `KT899744delRR.excluded_CDSs.tsv` | One row per excluded ORF (embedded or curated): CDS ID, gene name, chromosome, start, end, strand, CDS length, containing CDS ID, overlapping bases, unique bases, reason, `cds_check` |
 | `KT899744delRR.CDS_overlaps.tsv` | One row per overlapping ORF pair (either strand): each ORF's class, full length and effective unique length |
-| `KT899744delRR.annotation_summary.tsv` | Totals: CDSs, non-overlapping, partially overlapping, embedded, excluded, retained, `retained_zero_unique`, miRNA mature records, miRNA precursors, miRNA entries unplaced, TSS, TES |
+| `KT899744delRR.annotation_summary.tsv` | Totals: CDSs, non-overlapping, partially overlapping, embedded, curated exclusions, excluded, retained, `retained_zero_unique`, truncated, miRNA mature records, miRNA precursors, miRNA entries unplaced, TSS, TES |
 | `liftover_report.tsv` | Per BK012101.1 transcript: lift status, coordinates, protein ID, `cds_check`, amino-acid differences |
 | `bk_to_delrr.paf` | The minimap2 alignment used for lifting |
 
@@ -333,6 +363,10 @@ It first checks that `KT899744delRR.fa` in the destination has the same MD5 as
   tab, `KT899744`)
 - `KT899744delRR.BK012101.vis.gtf` (visualization GTF)
 
+The published `.quant.gtf` is overwritten by `--apply`. The v0.1.0 quantification
+GTF (218 ORFs, before curation) is in the git history; runs made with it should
+be repeated with the curated file before they are compared.
+
 ### Why the original GTF is unchanged
 
 `KT899744delRR.BK012101.gtf` was used for earlier RIBOLD and HAROLD runs.
@@ -372,8 +406,8 @@ Tracks:
 | Track | Source | Items |
 |---|---|---|
 | Visualization GTF | `KT899744delRR.visualization.gtf` | 347 transcripts |
-| Quantification GTF | `KT899744delRR.quantification.gtf` | 245 transcripts |
-| Excluded ORFs | `KT899744delRR.excluded_CDSs.tsv`, labelled `ORF_in_HOST` | 40 |
+| Quantification GTF | `KT899744delRR.quantification.gtf` | 237 transcripts |
+| Excluded ORFs | `KT899744delRR.excluded_CDSs.tsv`, labelled `ORF_in_HOST` or `ORF_reason` | 46 |
 | TSS / TES | TSS (green) and TES (red) rows of the visualization GTF | 290 + 157 |
 | miRNAs (miRBase 23.1) | `KT899744delRR.miRNA.bed`: 18 precursor and 26 mature records, H11 on both strands | 44 |
 
@@ -394,7 +428,10 @@ track and absent from the quantification track. Rebuild after any change to
 
 The tests use small synthetic GTFs: each class, strand-aware overlap,
 containment across several transcripts of one gene, the identical-footprint
-tie-break, chains, and effective unique length after exclusion. The miRNA
+tie-break, chains, and effective unique length after exclusion. Curation is
+tested on a toy master: an excluded host un-hides the ORF embedded in it,
+a truncated CDS ends at the premature stop with a moved `stop_codon`, the
+visualization GTF is unaffected, and an unknown gene fails the build. The miRNA
 tests (`tests/test_place_mirnas.py`) use toy genomes for each placement path:
 a palindromic hairpin on both strands, an antisense pair, projection, refinement
 of a projection that changes length, local alignment, mature arms kept only
@@ -416,6 +453,8 @@ If you use these annotations, please cite the sources they derive from:
 - Colgrove RC et al. 2015. History and genomic sequence analysis of the herpes
   simplex virus 1 KOS and KOS1.1 sub-strains. Virology 487:215-221
   (GenBank KT899744.1).
+- Negatsch A, Mettenleiter TC, Fuchs W. 2011. J Gen Virol (title, volume and
+  pages to be added; reference taken from S. Dremel's email, not yet looked up).
 - Li H. 2018. Minimap2: pairwise alignment for nucleotide sequences.
   Bioinformatics 34:3094-3100.
 - Kozomara A, Birgaoanu M, Griffiths-Jones S. 2019. miRBase: from microRNA
